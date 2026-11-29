@@ -1,0 +1,18 @@
+{
+  "name": "sip-ack-timeout-doctor",
+  "version": "0.1.0",
+  "description": "Explain why a SIP call drops at exactly 32 seconds: reads a text SIP trace, finds 200 OK retransmissions with no matching ACK, lays them against RFC 3261 T1/T2/64*T1, and names the likely cause (private Contact without Record-Route, missing ;lr, transport mismatch, ACK CSeq/To-tag/Call-ID mismatch, ACK lost in the path).",
+  "type": "module",
+  "bin": { "sip-ack-timeout-doctor": "src/cli.ts" },
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "traces": "node scripts/gen-traces.ts",
+    "demo": "node src/cli.ts traces/*.sip --color"
+  },
+  "keywords": ["sip", "voip", "ack", "rfc3261", "record-route", "nat", "timer", "kamailio", "asterisk", "freeswitch", "webrtc", "troubleshooting"],
+  "author": "Ahmed Elbashier",
+  "license": "MIT",
+  "devDependencies": { "typescript": "~5.9.3", "@types/node": "^22.0.0" }
+}

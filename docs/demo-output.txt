@@ -1,0 +1,111 @@
+== traces/01-clean-record-route.sip  (4 SIP messages, 1 answered INVITE)
+  Call-ID 01-clean-rr@198.51.100.10  CSeq 1  To tag b1
+  Contact <sip:bob@192.0.2.20:5060>  Record-Route <sip:203.0.113.5;lr>
+  200 OK at  0.0 s  | ACK 31.5 ms
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    OK    ACK_OK                      Matching ACK (CSeq 1 ACK, To tag b1) 32 ms after the 200 OK. Dialog confirmed.
+  Diagnosis:
+    -> 200 OK sent 1 time(s) over 0 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> ACK matched the dialog: no 64*T1 timeout. Looks correct.
+
+== traces/02-private-contact-no-rr.sip  (26 SIP messages, 1 answered INVITE)
+  Call-ID 02-private-contact@198.51.100.10  CSeq 1  To tag b2
+  Contact <sip:bob@192.168.1.20:5060>  Record-Route (none)
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  | ACK 0.4 ms  | UAS BYE 32.0 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR BYE_AT_64T1                 The UAS sent BYE 32.01 s after its first 200 OK: that is 64*T1 = 32 s. This is the "call drops at exactly 32 seconds" pattern.
+    ERROR CONTACT_UNROUTABLE_NO_RR    200 OK Contact <sip:bob@192.168.1.20:5060> is an RFC 1918 private address and there is no Record-Route. The UAC's remote target is that Contact (RFC 3261 12.1.2) and with an empty route set it becomes the ACK's Request-URI and destination (12.2.1.1). Fix: the UAS advertises a reachable address, or an SBC/proxy Record-Routes and fixes up the Contact.
+    ERROR ACK_TO_UNROUTABLE           The UAC does send a matching ACK, but to 192.168.1.20:5060 (an RFC 1918 private address), taken from the 200 OK Contact. Nobody outside that network can reach it.
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> UAS hung up 32.01 s after answering (= 64*T1).
+    -> Likely cause: CONTACT_UNROUTABLE_NO_RR.
+
+== traces/03-cgnat-contact-proxy-no-rr.sip  (24 SIP messages, 1 answered INVITE)
+  Call-ID 03-cgnat-no-rr@198.51.100.10  CSeq 1  To tag b3
+  Contact <sip:bob@100.64.12.7:5060>  Record-Route (none)
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR ACK_MISSING                 No ACK for this 2xx anywhere in the trace. If the capture is at or near the UAC, the UAC sent it elsewhere (see the routing findings); if it is at a proxy, the ACK bypassed the proxy.
+    ERROR CONTACT_UNROUTABLE_NO_RR    200 OK Contact <sip:bob@100.64.12.7:5060> is RFC 6598 shared (carrier-grade NAT) space and there is no Record-Route. The UAC's remote target is that Contact (RFC 3261 12.1.2) and with an empty route set it becomes the ACK's Request-URI and destination (12.2.1.1). Fix: the UAS advertises a reachable address, or an SBC/proxy Record-Routes and fixes up the Contact.
+    WARN  PROXY_NOT_RECORD_ROUTING    The INVITE crossed 1 proxy hop(s) (Via count 2) but the 200 OK has no Record-Route, so the proxy is off the dialog path. The ACK (and BYE) go end-to-end straight to the Contact (RFC 3261 16.6 step 4: a proxy that wants to stay on the path MUST insert Record-Route).
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> Likely cause: CONTACT_UNROUTABLE_NO_RR.
+
+== traces/04-record-route-missing-lr.sip  (24 SIP messages, 1 answered INVITE)
+  Call-ID 04-rr-no-lr@198.51.100.10  CSeq 1  To tag b4
+  Contact <sip:bob@192.0.2.20:5060>  Record-Route <sip:203.0.113.5>
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  | ACK 0.4 ms  | UAS BYE 32.0 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR BYE_AT_64T1                 The UAS sent BYE 32.01 s after its first 200 OK: that is 64*T1 = 32 s. This is the "call drops at exactly 32 seconds" pattern.
+    ERROR RECORD_ROUTE_NO_LR          Record-Route <sip:203.0.113.5> has no ;lr (RFC 3261 16.6 step 4: the URI a proxy places in Record-Route MUST contain lr). The UAC's first route-set hop is then a strict router: the Request-URI becomes sip:203.0.113.5 and the remote target moves to the end of Route (12.2.1.1). That only works if the proxy rewrites it back (16.4). The ACK in the trace is strict-routed: "ACK sip:203.0.113.5".
+    WARN  ACK_NOT_ABSORBED            A matching ACK leaves for 203.0.113.5:5060 after each 200 OK, but the 200 OK keeps coming: the ACK does not reach the UAS. See the routing finding above for why.
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> UAS hung up 32.01 s after answering (= 64*T1).
+    -> Likely cause: RECORD_ROUTE_NO_LR.
+
+== traces/05-contact-transport-tcp.sip  (13 SIP messages, 1 answered INVITE)
+  Call-ID 05-transport-tcp@198.51.100.10  CSeq 1  To tag b5
+  Contact <sip:bob@192.0.2.20:5060;transport=tcp>  Record-Route (none)
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  | UAS BYE 32.0 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR BYE_AT_64T1                 The UAS sent BYE 32.01 s after its first 200 OK: that is 64*T1 = 32 s. This is the "call drops at exactly 32 seconds" pattern.
+    ERROR ACK_MISSING                 No ACK for this 2xx anywhere in the trace. If the capture is at or near the UAC, the UAC sent it elsewhere (see the routing findings); if it is at a proxy, the ACK bypassed the proxy.
+    ERROR TRANSPORT_MISMATCH          The 200 OK arrived over UDP but its Contact says ;transport=tcp. RFC 3263 4.1: a transport parameter in the URI SHOULD be used, so the UAC sends the ACK over TCP. If the UAS (or its NAT/firewall) does not accept TCP on that address, the ACK never arrives.
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> UAS hung up 32.01 s after answering (= 64*T1).
+    -> Likely cause: TRANSPORT_MISMATCH.
+
+== traces/06-ack-cseq-and-to-tag-mismatch.sip  (27 SIP messages, 1 answered INVITE)
+  Call-ID 06-ack-mismatch@198.51.100.10  CSeq 2  To tag b6
+  Contact <sip:bob@192.0.2.20:5060>  Record-Route (none)
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  | UAS BYE 32.0 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR BYE_AT_64T1                 The UAS sent BYE 32 s after its first 200 OK: that is 64*T1 = 32 s. This is the "call drops at exactly 32 seconds" pattern.
+    ERROR ACK_MISMATCH                11 ACK(s) seen, none matches the dialog: CSeq 1 (INVITE was 2; RFC 3261 13.2.2.4: the ACK's CSeq number MUST be the INVITE's); no To tag (the 2xx To tag is b6; RFC 3261 12.2.1.1: in-dialog requests carry the remote tag). The UAS treats them as stray requests and keeps retransmitting.
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> UAS hung up 32 s after answering (= 64*T1).
+    -> Likely cause: ACK_MISMATCH.
+
+== traces/07-ack-lost-in-path.sip  (24 SIP messages, 1 answered INVITE)
+  Call-ID 07-ack-lost@198.51.100.10  CSeq 1  To tag b7
+  Contact <sip:bob@192.0.2.20:5060>  Record-Route (none)
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  | ACK 0.4 ms  | UAS BYE 32.0 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR BYE_AT_64T1                 The UAS sent BYE 32 s after its first 200 OK: that is 64*T1 = 32 s. This is the "call drops at exactly 32 seconds" pattern.
+    ERROR ACK_LOST_IN_PATH            A matching ACK leaves for 192.0.2.20:5060 after each 200 OK, but the 200 OK keeps coming, so the UAS never gets it. The messages look right: suspect the path (NAT binding, SIP ALG rewriting or dropping it, firewall).
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> UAS hung up 32 s after answering (= 64*T1).
+    -> Likely cause: ACK_LOST_IN_PATH.
+
+== traces/08-ack-wrong-call-id.sip  (24 SIP messages, 1 answered INVITE)
+  Call-ID 08-callid@198.51.100.10  CSeq 1  To tag b8
+  Contact <sip:bob@192.0.2.20:5060>  Record-Route (none)
+  200 OK at  0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  | UAS BYE 32.0 s
+  expected   0.0 0.5 1.5 3.5 7.5 11.5 15.5 19.5 23.5 27.5 31.5 s  (T1 500 ms, T2 4 s, 64*T1 = 32 s)
+    INFO  SCHEDULE_MATCHES            11 transmissions of the 200 OK at 0.0, 0.5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5 s match RFC 3261 13.3.1.4 (start at T1 = 500 ms, double up to T2 = 4 s).
+    ERROR RETRANSMIT_WINDOW_EXHAUSTED The 200 OK was retransmitted for the whole 64*T1 window (11 sends, last at 31.5 s of 32 s). RFC 3261 13.3.1.4: after 64*T1 without an ACK the session SHOULD be terminated with a BYE.
+    ERROR BYE_AT_64T1                 The UAS sent BYE 32 s after its first 200 OK: that is 64*T1 = 32 s. This is the "call drops at exactly 32 seconds" pattern.
+    ERROR ACK_CALL_ID_MISMATCH        An ACK with this dialog's tags and CSeq 1 carries Call-ID "leg-b-7f3a@198.51.100.10" instead of "08-callid@198.51.100.10". The UAS cannot match it to the dialog (RFC 3261 12.2.1.1: the Call-ID of an in-dialog request MUST be the dialog's). Typical of a B2BUA mixing up its two legs.
+  Diagnosis:
+    -> 200 OK sent 11 time(s) over 31.5 s; the RFC 3261 schedule has 11 sends in 64*T1 = 32 s (T1 500 ms, T2 4 s).
+    -> UAS hung up 32 s after answering (= 64*T1).
+    -> Likely cause: ACK_CALL_ID_MISMATCH.
+
