@@ -22,9 +22,9 @@ So the real question is: *where did the ACK go?* This small, dependency-free Typ
 | `ACK_MISSING` | error | no ACK for this 2xx anywhere in the trace |
 | `ACK_MISMATCH` | error | ACKs were sent but don't match the dialog: wrong CSeq number (RFC 3261 13.2.2.4), missing/wrong To tag or From tag (12.2.1.1) |
 | `ACK_CALL_ID_MISMATCH` | error | an ACK with this dialog's tags and CSeq but another Call-ID (a B2BUA mixing up its legs) |
-| `CONTACT_UNROUTABLE_NO_RR` | error | 200 OK `Contact` is RFC 1918 private, RFC 6598 CGNAT (100.64.0.0/10), loopback or link-local, and there is no `Record-Route`. The remote target is the Contact (12.1.2); with an empty route set it becomes the ACK's Request-URI (12.2.1.1) |
+| `CONTACT_UNROUTABLE_NO_RR` | error | 200 OK `Contact` is RFC 1918 private, RFC 6598 CGNAT (100.64.0.0/10), loopback or link-local (IPv6 too: `fc00::/7` unique local, `fe80::/10`, `::1`, and IPv4-mapped `::ffff:a.b.c.d` is judged by its IPv4 address), and there is no `Record-Route`. The remote target is the Contact (12.1.2); with an empty route set it becomes the ACK's Request-URI (12.2.1.1) |
 | `CONTACT_UNROUTABLE_WITH_RR` | info | same Contact, but a proxy Record-Routes: the proxy must reach the UAS |
-| `CONTACT_NOT_SOURCE` | warn | no proxy, and the 200 OK came from a different IP than its Contact: a NAT hint |
+| `CONTACT_NOT_SOURCE` | warn | no proxy, and the 200 OK came from a different IP than its Contact: a NAT hint (IP literals are compared by value, so `[2001:DB8:0::50]` and `2001:db8::50`, or `::ffff:192.0.2.50` and `192.0.2.50`, count as the same host) |
 | `ACK_TO_UNROUTABLE` | error | the trace shows the UAC sending the ACK to that unreachable address |
 | `PROXY_NOT_RECORD_ROUTING` | warn | the INVITE crossed a proxy (Via count) but nobody Record-Routed, so the ACK and BYE bypass it (16.6 step 4) |
 | `RECORD_ROUTE_NO_LR` | error / warn | a `Record-Route` URI without `;lr` (16.6 step 4 says it MUST have it). If it's the UAC's first hop, the ACK is strict-routed: Request-URI = the proxy, remote target appended to Route (12.2.1.1). Works only if the proxy rewrites it back (16.4) |

@@ -1,7 +1,7 @@
 // Find INVITE dialogs whose 2xx is retransmitted because no matching ACK arrives,
 // lay the retransmissions against RFC 3261 timers, and explain the likely cause.
 import { cseqOf, header, headerValues, parseTrace, parseUri, tagOf, viaTransport, type SipMessage, type SipUri } from './sip.ts';
-import { hostOf, scopeOf, unroutable } from './net.ts';
+import { hostOf, sameHost, scopeOf, unroutable } from './net.ts';
 
 export type Severity = 'error' | 'warn' | 'info' | 'ok';
 export interface Finding { severity: Severity; code: string; message: string }
@@ -168,7 +168,7 @@ function analyzeCall(callId: string, group: SipMessage[], all: SipMessage[], opt
       f.push({ severity: sev('error'), code: 'CONTACT_UNROUTABLE_NO_RR', message: `200 OK Contact <${contact.raw}> is ${scopeLabel(host)} and there is no Record-Route. The UAC's remote target is that Contact (RFC 3261 12.1.2) and with an empty route set it becomes the ACK's Request-URI and destination (12.2.1.1). Fix: the UAS advertises a reachable address, or an SBC/proxy Record-Routes and fixes up the Contact.` });
     } else if (unroutable(host)) {
       f.push({ severity: 'info', code: 'CONTACT_UNROUTABLE_WITH_RR', message: `200 OK Contact <${contact.raw}> is ${scopeLabel(host)}, but Record-Route is present, so the ACK goes to the proxy first. That proxy must still reach the UAS (NAT-aware Contact handling or reusing the INVITE's flow).` });
-    } else if (first.src && contact && scopeOf(host) !== 'hostname' && hostOf(first.src) !== host && !rr.length && (!invite || headerValues(invite, 'via').length <= 1) && headerValues(first, 'via').length <= 1) {
+    } else if (first.src && contact && scopeOf(host) !== 'hostname' && !sameHost(hostOf(first.src), host) && !rr.length && (!invite || headerValues(invite, 'via').length <= 1) && headerValues(first, 'via').length <= 1) {
       f.push({ severity: sev('warn'), code: 'CONTACT_NOT_SOURCE', message: `200 OK came from ${hostOf(first.src)} but its Contact is ${host}. With no Record-Route the ACK goes to ${host}; if that is the inside of a NAT, it never arrives.` });
     }
     const tp = typeof contact.params.transport === 'string' ? contact.params.transport.toUpperCase() : undefined;
@@ -202,7 +202,7 @@ function analyzeCall(callId: string, group: SipMessage[], all: SipMessage[], opt
     } else if (explained) {
       f.push({ severity: 'warn', code: 'ACK_NOT_ABSORBED', message: `A matching ACK leaves for ${goodAck!.dst ?? 'the next hop'} after each 200 OK, but the 200 OK keeps coming: the ACK does not reach the UAS. See the routing finding above for why.` });
     } else {
-      f.push({ severity: 'error', code: 'ACK_LOST_IN_PATH', message: `A matching ACK leaves for ${goodAck!.dst ?? 'the UAS'} after each 200 OK, but the 200 OK keeps coming, so the UAS never gets it. The messages look right: suspect the path (NAT binding, SIP ALG rewriting or dropping it, firewall)${okSrc && dst && okSrc !== dst ? `, and note the 200 OK came from ${okSrc} while the ACK goes to ${dst}` : ''}.` });
+      f.push({ severity: 'error', code: 'ACK_LOST_IN_PATH', message: `A matching ACK leaves for ${goodAck!.dst ?? 'the UAS'} after each 200 OK, but the 200 OK keeps coming, so the UAS never gets it. The messages look right: suspect the path (NAT binding, SIP ALG rewriting or dropping it, firewall)${okSrc && dst && !sameHost(okSrc, dst) ? `, and note the 200 OK came from ${okSrc} while the ACK goes to ${dst}` : ''}.` });
     }
   }
 

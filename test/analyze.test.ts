@@ -95,3 +95,40 @@ test('gaps that do not follow T1 doubling are flagged (missing packets or odd ti
   const c = mini({ okAt: [0, 500, 1500, 9000] });
   assert.ok(codes(c, 'warn').includes('SCHEDULE_DEVIATES'));
 });
+
+test('IPv4-mapped and ULA Contacts with no Record-Route are flagged like their IPv4 twins', () => {
+  const base = readFileSync(new URL('../traces/02-private-contact-no-rr.sip', import.meta.url), 'utf8');
+  for (const addr of ['[::ffff:192.168.1.20]', '[fd12::20]']) {
+    const [c] = analyzeTrace(base.replaceAll('192.168.1.20', addr)).calls;
+    assert.equal(c.contact?.host, addr.slice(1, -1));
+    assert.ok(codes(c, 'error').includes('CONTACT_UNROUTABLE_NO_RR'), addr);
+    assert.ok(codes(c, 'error').includes('ACK_TO_UNROUTABLE'), addr);
+    assert.equal(cause(c), 'CONTACT_UNROUTABLE_NO_RR');
+  }
+});
+
+test('a Contact that is the 200 OK source written differently is not CONTACT_NOT_SOURCE', () => {
+  const ok = (contact: string) => `U 2026/11/29 10:00:00.000000 [2001:db8::50]:5060 -> [2001:db8::10]:5060
+SIP/2.0 200 OK
+Via: SIP/2.0/UDP [2001:db8::10]:5060;branch=z9hG4bK-v6
+From: <sip:alice@example.com>;tag=a1
+To: <sip:bob@example.com>;tag=b1
+Call-ID: v6-contact@example.com
+CSeq: 1 INVITE
+Contact: <sip:bob@${contact}:5060>
+Content-Length: 0
+---
+U 2026/11/29 10:00:00.050000 [2001:db8::10]:5060 -> [2001:db8::50]:5060
+ACK sip:bob@${contact}:5060 SIP/2.0
+Via: SIP/2.0/UDP [2001:db8::10]:5060;branch=z9hG4bK-v6-ack
+From: <sip:alice@example.com>;tag=a1
+To: <sip:bob@example.com>;tag=b1
+Call-ID: v6-contact@example.com
+CSeq: 1 ACK
+Content-Length: 0
+`;
+  const [same] = analyzeTrace(ok('[2001:DB8:0::50]')).calls;
+  assert.ok(!codes(same).includes('CONTACT_NOT_SOURCE'));
+  const [other] = analyzeTrace(ok('[2001:db8::99]')).calls;
+  assert.ok(codes(other).includes('CONTACT_NOT_SOURCE'));
+});

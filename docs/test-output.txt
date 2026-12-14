@@ -2,29 +2,33 @@
 > sip-ack-timeout-doctor@0.1.0 test
 > node --test "test/*.test.ts"
 
-✔ RFC 3261 13.3.1.4 schedule: T1=500ms, T2=4s gives 11 sends, last at 31.5 s, inside 64*T1 = 32 s (1.239361ms)
-✔ 01 Record-Route with ;lr and a matching ACK: no errors (4.090149ms)
-✔ 02 private Contact, no Record-Route: ACK sent to 192.168.1.20, BYE at 64*T1 (1.122916ms)
-✔ 03 seen at a proxy: counts the UAS-side flow once, flags CGNAT Contact and the missing Record-Route (0.603095ms)
-✔ 04 Record-Route without ;lr: the strict-routed ACK is called out (0.628455ms)
-✔ 05 Contact ;transport=tcp on a UDP dialog (0.431865ms)
-✔ 06 ACK with the challenged INVITE's CSeq and no To tag is a mismatch, not a match (0.615788ms)
-✔ 07 correct ACK that never lands: blamed on the path (0.566098ms)
-✔ 08 ACK with another Call-ID is found and named (1.208203ms)
-✔ late ACK after two retransmissions: OK, the call survives (0.819578ms)
-✔ non-default T1 is inferred from the first retransmission gap (0.344719ms)
-✔ gaps that do not follow T1 doubling are flagged (missing packets or odd timers) (0.585706ms)
-✔ RFC 1918, RFC 6598 CGNAT and friends are unroutable from outside (1.46ms)
-✔ hostOf strips ports (0.341284ms)
-✔ capture line: ngrep style with transport letter and microseconds (1.322306ms)
-✔ parseTrace: --- separators, comments, CRLF and compact headers (0.732814ms)
-✔ parseUri: params, port, name-addr, flags like ;lr (0.364394ms)
-✔ Record-Route lists split on commas outside <> only; tags ignore URI params (0.283532ms)
-ℹ tests 18
+✔ RFC 3261 13.3.1.4 schedule: T1=500ms, T2=4s gives 11 sends, last at 31.5 s, inside 64*T1 = 32 s (2.945786ms)
+✔ 01 Record-Route with ;lr and a matching ACK: no errors (3.548484ms)
+✔ 02 private Contact, no Record-Route: ACK sent to 192.168.1.20, BYE at 64*T1 (1.223899ms)
+✔ 03 seen at a proxy: counts the UAS-side flow once, flags CGNAT Contact and the missing Record-Route (0.754567ms)
+✔ 04 Record-Route without ;lr: the strict-routed ACK is called out (0.697619ms)
+✔ 05 Contact ;transport=tcp on a UDP dialog (0.569519ms)
+✔ 06 ACK with the challenged INVITE's CSeq and no To tag is a mismatch, not a match (0.784186ms)
+✔ 07 correct ACK that never lands: blamed on the path (0.684572ms)
+✔ 08 ACK with another Call-ID is found and named (0.748658ms)
+✔ late ACK after two retransmissions: OK, the call survives (1.390115ms)
+✔ non-default T1 is inferred from the first retransmission gap (0.428983ms)
+✔ gaps that do not follow T1 doubling are flagged (missing packets or odd timers) (0.297225ms)
+✔ IPv4-mapped and ULA Contacts with no Record-Route are flagged like their IPv4 twins (1.455397ms)
+✔ a Contact that is the 200 OK source written differently is not CONTACT_NOT_SOURCE (0.631347ms)
+✔ RFC 1918, RFC 6598 CGNAT and friends are unroutable from outside (1.666206ms)
+✔ hostOf strips ports (0.258125ms)
+✔ IPv6 literals: ULA, link-local, loopback and IPv4-mapped are classified, not just "ipv6" (0.74815ms)
+✔ sameHost compares IP literals by value, not spelling (0.350275ms)
+✔ capture line: ngrep style with transport letter and microseconds (1.850654ms)
+✔ parseTrace: --- separators, comments, CRLF and compact headers (1.165815ms)
+✔ parseUri: params, port, name-addr, flags like ;lr (0.516647ms)
+✔ Record-Route lists split on commas outside <> only; tags ignore URI params (0.489248ms)
+ℹ tests 22
 ℹ suites 0
-ℹ pass 18
+ℹ pass 22
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 117.615383
+ℹ duration_ms 173.454479
